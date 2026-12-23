@@ -56,3 +56,12 @@ jobs:
         run: python collect_treasury_rates.py --output-dir "${RUNNER_TEMP}/treasury-data" --page-size 613
       - name: Validate the live collection
         run: python validate_artifacts.py --output-dir "${RUNNER_TEMP}/treasury-data"
+      - name: Smoke test generic client against Debt to the Penny
+        run: |
+          python -m treasury_data fetch v2/accounting/od/debt_to_penny \
+            --sort record_date \
+            --filter 'record_date:gte:2025-01-01,record_date:lt:2025-03-01' \
+            --fields record_date,tot_pub_debt_out_amt \
+            --key record_date --required tot_pub_debt_out_amt \
+            --page-size 7 --output-dir "${RUNNER_TEMP}/debt-2025"
+          python -m treasury_data verify --output-dir "${RUNNER_TEMP}/debt-2025"

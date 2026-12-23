@@ -25,6 +25,29 @@ The generic API returns raw JSON objects. It does not infer units, currencies,
 dates or numeric conversions. For the specialized rates pipeline, interest
 rates are decimal percentages, not fractions.
 
+## Worked example: download historical daily federal debt
+
+Treasury's [Debt to the Penny dataset](https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/)
+contains daily public debt and government account holdings. For a small,
+bounded example, request the first two months of 2025 and select the
+date and total outstanding amount:
+
+```bash
+treasury-data fetch v2/accounting/od/debt_to_penny \
+  --sort record_date \
+  --filter 'record_date:gte:2025-01-01,record_date:lt:2025-03-01' \
+  --fields record_date,tot_pub_debt_out_amt \
+  --key record_date --required tot_pub_debt_out_amt \
+  --page-size 7 \
+  --output-dir ./debt-2025
+treasury-data verify --output-dir ./debt-2025
+```
+
+The small page size exercises multi-page collection. The output is raw
+official data with a verifiable manifest, suitable for loading into a
+notebook or comparing with another source. Do not infer missing weekend
+or holiday observations; the data is published on business days.
+
 ## Reuse data
 
 ```python
