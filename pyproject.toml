@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "treasury-fiscaldata-toolkit"
+version = "0.1.0"
+description = "Dependency-free U.S. Treasury Fiscal Data API client, audited exports and interest-rate pipeline"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["treasury", "fiscal-data", "public-data", "data-quality", "etl", "finance"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/ichbinhyeok/treasury-finance-dataset-pipeline"
+Issues = "https://github.com/ichbinhyeok/treasury-finance-dataset-pipeline/issues"
+Documentation = "https://github.com/ichbinhyeok/treasury-finance-dataset-pipeline#readme"
+
+[project.scripts]
+treasury-data = "treasury_data.cli:main"
+
+[tool.setuptools]
+packages = ["treasury_data"]
+py-modules = ["collect_treasury_rates", "validate_artifacts"]

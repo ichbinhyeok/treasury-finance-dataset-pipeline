@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -49,6 +50,14 @@ class ArtifactValidationTests(unittest.TestCase):
         for path in self.output_dir.iterdir():
             if path.is_file():
                 self.assertNotIn(b"\r\n", path.read_bytes())
+
+    def test_rejects_manifest_path_outside_bundle(self):
+        path = self.output_dir / "manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest["files"]["../outside"] = {}
+        path.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "exactly the expected"):
+            validate_artifacts.validate(self.output_dir)
 
     def test_detects_tampered_artifact(self):
         csv_path = self.output_dir / "treasury_average_interest_rates.csv"

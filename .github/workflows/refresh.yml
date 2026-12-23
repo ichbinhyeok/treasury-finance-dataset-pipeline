@@ -1,0 +1,34 @@
+name: Refresh Treasury rates
+
+on:
+  schedule:
+    - cron: '23 7 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: treasury-rates-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Collect current official dataset
+        run: python -m treasury_data rates --output-dir "${RUNNER_TEMP}/treasury-rates"
+      - name: Revalidate output independently
+        run: python -m treasury_data validate --output-dir "${RUNNER_TEMP}/treasury-rates"
+      - name: Upload verified snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: treasury-rates-${{ github.run_id }}
+          path: ${{ runner.temp }}/treasury-rates/
+          if-no-files-found: error
+          retention-days: 30

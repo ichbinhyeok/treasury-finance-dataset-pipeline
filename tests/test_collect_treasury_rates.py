@@ -69,6 +69,14 @@ class NormalizeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside 0..100"):
             collector.normalize([source_row(avg_interest_rate_amt="100.001")])
 
+    def test_rejects_literal_null_key(self):
+        with self.assertRaisesRegex(ValueError, "Blank composite-key field"):
+            collector.normalize([source_row(security_desc=None)])
+
+    def test_rejects_nonfinite_rate(self):
+        with self.assertRaisesRegex(ValueError, "outside 0..100"):
+            collector.normalize([source_row(avg_interest_rate_amt="NaN")])
+
     def test_fails_on_calendar_mismatch(self):
         with self.assertRaisesRegex(ValueError, "Calendar fields disagree"):
             collector.normalize([source_row(record_calendar_month="05")])
