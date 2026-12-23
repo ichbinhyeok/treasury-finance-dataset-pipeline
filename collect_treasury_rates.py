@@ -2,7 +2,7 @@
 """Collect and validate the U.S. Treasury Average Interest Rates dataset.
 
 Uses only Python's standard library. The collector paginates the official
-Fiscal Data API, normalizes types, removes exact duplicate keys, and writes
+Fiscal Data API, normalizes types, rejects duplicate keys, and writes
 CSV, JSONL, schema, metadata, and a machine-readable quality report.
 """
 
@@ -11,16 +11,14 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import http.client
 import json
-import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
+
+from treasury_data.client import collect_pages, fetch_json
 
 
 API_ENDPOINT = (
@@ -60,32 +58,6 @@ REQUIRED_API_FIELDS = {
 }
 
 
-def fetch_json(url: str, retries: int = 3, timeout: int = 30) -> dict[str, Any]:
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/json",
-            "User-Agent": "TreasuryDatasetPortfolio/1.0",
-        },
-    )
-    last_error: Exception | None = None
-    for attempt in range(retries):
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                return json.load(response)
-        except (
-            urllib.error.URLError,
-            TimeoutError,
-            ConnectionError,
-            http.client.HTTPException,
-            json.JSONDecodeError,
-        ) as exc:
-            last_error = exc
-            if attempt + 1 < retries:
-                time.sleep(2**attempt)
-    raise RuntimeError(f"API request failed after {retries} attempts: {last_error}")
-
-
 def build_url(page_number: int, page_size: int) -> str:
     params = {
         "sort": "record_date,security_type_desc,security_desc",
@@ -96,29 +68,7 @@ def build_url(page_number: int, page_size: int) -> str:
 
 
 def collect_all(page_size: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    page_number = 1
-    first_meta: dict[str, Any] = {}
-    expected_total: int | None = None
-
-    while True:
-        payload = fetch_json(build_url(page_number, page_size))
-        page_rows = payload.get("data")
-        if not isinstance(page_rows, list):
-            raise ValueError("Schema drift: API response does not contain a data list")
-        if page_number == 1:
-            first_meta = payload.get("meta", {})
-            expected_total = int(first_meta.get("total-count", len(page_rows)))
-        rows.extend(page_rows)
-        if not page_rows or expected_total is None or len(rows) >= expected_total:
-            break
-        page_number += 1
-
-    return rows, {
-        "api_meta": first_meta,
-        "pages_requested": page_number,
-        "expected_total_rows": expected_total,
-    }
+    return collect_pages(lambda page: fetch_json(build_url(page, page_size)), page_size)
 
 
 def normalize(raw_rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -154,13 +104,14 @@ def normalize(raw_rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dic
         except (ValueError, TypeError, InvalidOperation) as exc:
             raise ValueError(f"Invalid typed value at row {index}: {exc}") from exc
 
-        if not security_type or not security_description:
+        if (security_type.lower() in {"", "null", "none"}
+                or security_description.lower() in {"", "null", "none"}):
             raise ValueError(f"Blank composite-key field at row {index}")
         if source_line < 1:
             raise ValueError(f"Invalid source line number at row {index}")
         if rate is None:
             issues.append(f"row {index}: source interest rate is null")
-        elif not Decimal("0") <= rate <= Decimal("100"):
+        elif not rate.is_finite() or not Decimal("0") <= rate <= Decimal("100"):
             raise ValueError(f"Interest rate outside 0..100 at row {index}")
 
         expected_calendar_quarter = (parsed_date.month - 1) // 3 + 1
@@ -354,10 +305,7 @@ def main() -> int:
     raw_rows, collection = collect_all(args.page_size)
     rows, quality = normalize(raw_rows)
     if collection["expected_total_rows"] != len(raw_rows):
-        quality["status"] = "FAIL"
-        quality["validation_issues"].append(
-            "API total-count does not match collected raw rows"
-        )
+        raise ValueError("API total-count does not match collected raw rows")
     write_outputs(args.output_dir, raw_rows, rows, quality, collection)
     print(
         json.dumps(

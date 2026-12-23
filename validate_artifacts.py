@@ -23,6 +23,14 @@ def validate(output_dir: Path) -> dict[str, Any]:
     if manifest.get("hash_algorithm") != "sha256":
         raise ValueError("Unsupported or missing manifest hash algorithm")
 
+    expected_files = {
+        "raw_treasury_average_interest_rates.jsonl",
+        "treasury_average_interest_rates.csv",
+        "treasury_average_interest_rates.jsonl",
+        "schema.json", "quality_report.json", "collection_metadata.json",
+    }
+    if set(manifest["files"]) != expected_files:
+        raise ValueError("Manifest must contain exactly the expected artifact files")
     for filename, expected in manifest["files"].items():
         path = output_dir / filename
         if not path.is_file():
